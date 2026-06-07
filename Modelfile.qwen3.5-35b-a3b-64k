@@ -1,0 +1,14 @@
+FROM qwen3.5:35b-a3b
+
+# 64K context window — good balance for 32GB Air
+PARAMETER num_ctx 65536
+
+# Original qwen3.5 params preserved
+PARAMETER presence_penalty 1.5
+PARAMETER temperature 1
+PARAMETER top_k 20
+PARAMETER top_p 0.95
+
+TEMPLATE {{ .Prompt }}
+RENDERER qwen3.5
+PARSER qwen3.5
