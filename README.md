@@ -89,9 +89,9 @@ Use **MLX variants** on M-series Macs — they run natively via Apple's MLX fram
 | `qwen3.5:9b-mlx` | Dense MLX | 8.9 GB | ~20 | 262K | ~128K+ | ★ Agentic coding fallback — excellent speed/context for size |
 | `qwen3.5:27b-mlx` | Dense MLX | 19 GB | ~7 | 262K | ~32K | Agentic capable, dense quality — slower but usable in Cline |
 | `qwen3:8b` | Dense | 5.2 GB | 24 | 128K | ~64–128K | Lightweight agentic fallback, multilingual |
-| `gemma4:26b` | Dense | 17 GB | 42 | 8K | 8K (max) | General reasoning, planning — 8K ceiling limits agentic use |
-| `gemma4:12b-mlx` | Dense MLX | 10 GB | 14 | 8K | 8K (max) | Quick tasks, chat, vision |
-| `gemma4:12b-mlx-bf16` | Dense MLX | 23 GB | 5 | 8K | 8K (max) | Higher quality chat |
+| `gemma4:26b` | MoE MLX | 17 GB | 42 | 256K | ~8K (observed) | General reasoning, agentic capable — MoE 4B active, native function calling. Context auto-sizes low; bump num_ctx manually. |
+| `gemma4:12b-mlx` | Dense MLX | 10 GB | 14 | 256K | ~8K (observed) | Chat, vision, agentic capable — native function calling. Context auto-sizes low; bump num_ctx manually. |
+| `gemma4:12b-mlx-bf16` | Dense MLX | 23 GB | 5 | 256K | ~8K (observed) | Higher quality chat — same 256K ceiling, auto-sizes low |
 | `qwen2.5-coder:32b` | Dense | 19 GB | — | 32K | 32K (max) | **Unusable** — >1 min on simple prompt, temps rose, never returned |
 | `deepseek-r1:32b` | Dense | 19 GB | 6 | 128K | ~4–8K | **Avoid for agentic** — reasoning model, tool use unreliable, >10 min responses |
 
@@ -99,7 +99,7 @@ For agentic workloads (file read/write, shell tool use), prefer `qwen3.5:35b-a3b
 
 ### Why the MoE wins for agentic coding
 
-1. **MoE efficiency** — Only 3B of its 35B params are active per token. This means inference is ~10× faster than a dense 32B model despite a similar total size.
+1. **MoE efficiency** — Only 3B of its 35B params are active per token, similar to `gemma4:26b` (4B active of 26B). Both hit 42 tps for this reason. The Qwen MoE wins on context: 262K vs 256K, and better tool use reliability in practice.
 2. **RAM headroom** — At 23 GB, it leaves ~9 GB for system + KV cache. A 64K context window (~2–3 GB KV cache) is feasible. On a dense 32B model, a 64K window would exhaust RAM entirely.
 3. **Tool use reliability** — It handles function calling and multi-turn agentic loops well. `deepseek-r1:32b` cannot reliably use tools due to its `<think>` token structure.
 4. **262K max context** — Architecturally supports the longest context of any model that fits. You can push to 128K+ if you accept swap.
@@ -140,6 +140,8 @@ Getting contaminated results is easy. Follow this checklist every time:
 ## Context window
 
 Ollama attempts to **auto-size `num_ctx` based on available RAM** when loading a model, rather than always forcing a single default. On this 32GB MacBook Air, `qwen3.5:35b-a3b` lands at **32K** in practice — visible in the status line of the consuming app (e.g. Cline/Claude). Smaller models like `qwen3:8b` may get a larger window since there's more headroom.
+
+**Auto-sized ≠ max context.** `gemma4` models were observed auto-sizing to ~8K on this machine, but their architectural ceiling is 256K. Always check the Auto-sized column in the [model selection table](#model-selection) and bump `num_ctx` manually if your task needs more.
 
 To see what a loaded model actually got:
 ```bash
